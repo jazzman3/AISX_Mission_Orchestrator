@@ -1,0 +1,7 @@
+'use strict';
+const el=id=>document.getElementById(id);let current=null;
+async function api(path,method='GET',body){const r=await fetch(path,{method,headers:{Authorization:'Bearer '+el('token').value,'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});if(!r.ok)throw Error('HTTP '+r.status);return r.json()}
+async function action(fn){try{await fn();el('status').textContent='Ready'}catch(e){el('status').textContent=e.message}}
+async function detail(id){current=id;const data=await api('/v1/jobs/'+id);const audit=await api('/v1/jobs/'+id+'/audit');el('result').textContent=JSON.stringify({job:data,audit},null,2)}
+async function refresh(){const jobs=await api('/v1/jobs');el('jobs').replaceChildren();for(const j of jobs){const b=document.createElement('button');b.textContent=j.status+' · '+j.owner+' · '+j.id.slice(0,8);b.onclick=()=>action(()=>detail(j.id));el('jobs').append(b)}if(current)await detail(current)}
+el('refresh').onclick=()=>action(refresh);el('submit').onclick=()=>action(async()=>{const j=await api('/v1/jobs','POST',{query:el('query').value,require_review:el('review').checked});current=j.id;await refresh()});for(const id of ['approve','reject'])el(id).onclick=()=>action(async()=>{if(!current)throw Error('Select a job');await api('/v1/jobs/'+current+'/review','POST',{approve:id==='approve'});await refresh()});el('token').onchange=()=>{current=null;el('jobs').replaceChildren();el('result').textContent='Refresh jobs.'};
